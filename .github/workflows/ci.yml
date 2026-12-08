@@ -48,6 +48,18 @@ jobs:
           SANDBOX_SEED_DATE: "2027-01-04"
         run: sh reset.sh && sh check.sh
 
+      - name: Check every scenario, also in the weeks of a clock change
+        run: |
+          for scenario in scenarios/*/; do
+            scenario=$(basename "$scenario")
+            for date in "" 2027-03-28 2027-10-31; do
+              echo "::group::$scenario, seed date ${date:-today}"
+              SANDBOX_SCENARIO=$scenario SANDBOX_SEED_DATE=$date sh reset.sh
+              SANDBOX_SCENARIO=$scenario sh check.sh
+              echo "::endgroup::"
+            done
+          done
+
       - name: Show logs
         if: failure()
         run: docker compose logs

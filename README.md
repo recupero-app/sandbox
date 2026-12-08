@@ -67,11 +67,12 @@ adjust it.
 ## Scenarios
 
 The data the mocks are seeded with comes from a scenario in
-[`scenarios/`](scenarios/README.md). The `default` scenario is used unless
-you choose another one:
+[`scenarios/`](scenarios/README.md): `default` for reading to-dos, unless
+you choose another one such as `full-week`, a busy week over six calendars
+for planning tests:
 
 ```sh
-SANDBOX_SCENARIO=default SANDBOX_SEED_DATE=2027-01-04 sh reset.sh
+SANDBOX_SCENARIO=full-week SANDBOX_SEED_DATE=2027-01-04 sh reset.sh
 ```
 
 Sample dates are relative to the seed date, so the data stays current.

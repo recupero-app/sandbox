@@ -18,12 +18,12 @@ const DB_FILE     = BAIKAL_ROOT . '/Specific/db/db.sqlite';
 const INSTALL_LOCK = BAIKAL_ROOT . '/Specific/INSTALL_DISABLED';
 const REALM       = 'BaikalDAV';
 
-
-// Collections: URI => [display name, components, folder in the scenario].
-// A scenario may leave a folder out; the calendar is then empty.
-const CALENDARS = [
-    'tasks'    => ['Tasks', ['VTODO'], 'tasks'],
-    'personal' => ['Personal', ['VEVENT'], 'personal'],
+// Calendars every scenario has, so clients always find them, even empty:
+// URI => [display name, components]. Every other folder in the scenario
+// becomes a calendar of its own (see calendars()).
+const BASE_CALENDARS = [
+    'tasks'    => ['Tasks', ['VTODO']],
+    'personal' => ['Personal', ['VEVENT']],
 ];
 
 require BAIKAL_ROOT . '/vendor/autoload.php';
@@ -78,6 +78,35 @@ function scenarioDir(): string
     return $dir;
 }
 
+// The calendars to create: the base calendars plus one per folder of the
+// scenario, named after the folder. An extra calendar supports the
+// components its files contain, VEVENT if it is empty.
+function calendars(string $scenario): array
+{
+    $calendars = BASE_CALENDARS;
+    $dirs = glob("$scenario/*", GLOB_ONLYDIR) ?: [];
+    sort($dirs);
+    foreach ($dirs as $dir) {
+        $uri = basename($dir);
+        if (isset($calendars[$uri])) {
+            continue;
+        }
+        if (!preg_match('/^[a-z0-9][a-z0-9-]*$/', $uri)) {
+            fwrite(STDERR, "seed: calendar folder '$uri' must use a-z, 0-9 and -\n");
+            exit(1);
+        }
+        $components = [];
+        foreach (glob("$dir/*.ics") ?: [] as $file) {
+            preg_match_all('/^BEGIN:(VEVENT|VTODO|VJOURNAL)\r?$/m', file_get_contents($file), $m);
+            $components = array_merge($components, $m[1]);
+        }
+        $components = array_values(array_unique($components)) ?: ['VEVENT'];
+        sort($components);
+        $calendars[$uri] = [ucfirst($uri), $components];
+    }
+    return $calendars;
+}
+
 function expandDates(string $data, DateTimeImmutable $base): string
 {
     return preg_replace_callback(
@@ -124,13 +153,13 @@ $pdo->prepare('INSERT INTO principals (uri, email, displayname) VALUES (?, ?, ?)
 say('created user ' . $username);
 
 $backend = new Sabre\CalDAV\Backend\PDO($pdo);
-foreach (CALENDARS as $uri => [$name, $components, $folder]) {
+foreach (calendars($scenario) as $uri => [$name, $components]) {
     [$calendarId] = $backend->createCalendar($principal, $uri, [
         '{DAV:}displayname' => $name,
         '{urn:ietf:params:xml:ns:caldav}supported-calendar-component-set'
             => new Sabre\CalDAV\Xml\Property\SupportedCalendarComponentSet($components),
     ]);
-    $files = glob("$scenario/$folder/*.ics") ?: [];
+    $files = glob("$scenario/$uri/*.ics") ?: [];
     sort($files);
     foreach ($files as $file) {
         // iCalendar wants CRLF line endings; the repository stores LF.

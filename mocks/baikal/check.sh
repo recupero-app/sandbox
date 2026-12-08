@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the running Baïkal mock over CalDAV with curl: discovers the
-# calendars with PROPFIND and fetches the to-dos with REPORT. The counts and
-# fields are checked only for the `default` scenario. Exits non-zero if
+# calendars with PROPFIND and fetches every calendar with REPORT. Counts and
+# fields come from scenarios/<name>/expected.env. Exits non-zero if
 # anything is missing. Needs curl and grep.
 set -eu
 
@@ -46,7 +46,21 @@ code=$(curl -sS -o /dev/null -w '%{http_code}' -L -X PROPFIND \
 [ "$code" = 207 ] || fail "PROPFIND via /.well-known/caldav ended with HTTP $code, not 207"
 echo "baikal: /.well-known/caldav ok (Location: $location)"
 
-# 1. Calendar home: both collections, tasks supports VTODO.
+# Expectations of the scenario, if it has any (scenarios/<name>/expected.env).
+EXPECT_CALENDARS="tasks personal"
+EXPECT_TODOS=""
+EXPECT_OPEN_TODOS=""
+EXPECT_TODO_FIELDS=""
+EXPECT_OBJECTS=""
+expected="$(dirname "$0")/../../scenarios/$scenario/expected.env"
+if [ -f "$expected" ]; then
+  # shellcheck source=/dev/null
+  . "$expected"
+else
+  echo "baikal: scenario $scenario has no expected.env, checking the basics only"
+fi
+
+# 1. Calendar home: every calendar of the scenario, tasks supports VTODO.
 home_xml=$(dav PROPFIND 1 "$home/" '<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
   <d:prop>
@@ -55,12 +69,31 @@ home_xml=$(dav PROPFIND 1 "$home/" '<?xml version="1.0" encoding="utf-8"?>
     <c:supported-calendar-component-set/>
   </d:prop>
 </d:propfind>')
-printf '%s' "$home_xml" | grep -q "/calendars/$user/tasks/" || fail "no tasks calendar"
-printf '%s' "$home_xml" | grep -q "/calendars/$user/personal/" || fail "no personal calendar"
+for cal in $EXPECT_CALENDARS; do
+  printf '%s' "$home_xml" | grep -q "/calendars/$user/$cal/" || fail "no $cal calendar"
+done
 printf '%s' "$home_xml" | grep -q 'name="VTODO"' || fail "no calendar supports VTODO"
-echo "baikal: PROPFIND $home/ ok (tasks, personal; VTODO supported)"
+echo "baikal: PROPFIND $home/ ok ($EXPECT_CALENDARS)"
 
-# 2. All to-dos in the tasks calendar.
+# 2. All objects of every calendar: no unexpanded placeholder, expected count.
+query_all='<?xml version="1.0" encoding="utf-8"?>
+<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop><d:getetag/><c:calendar-data/></d:prop>
+  <c:filter><c:comp-filter name="VCALENDAR"/></c:filter>
+</c:calendar-query>'
+for cal in $EXPECT_CALENDARS; do
+  objects=$(dav REPORT 1 "$home/$cal/" "$query_all")
+  if printf '%s' "$objects" | grep -q '{{'; then fail "unexpanded placeholder in $cal"; fi
+  n=$(count "$objects" 'BEGIN:VCALENDAR')
+  for pair in $EXPECT_OBJECTS; do
+    if [ "${pair%%=*}" = "$cal" ] && [ "$n" -ne "${pair#*=}" ]; then
+      fail "expected ${pair#*=} objects in $cal, got $n"
+    fi
+  done
+  echo "baikal: REPORT $cal ok ($n objects)"
+done
+
+# 3. To-dos: all, with the expected fields, and only the open ones.
 all=$(dav REPORT 1 "$home/tasks/" '<?xml version="1.0" encoding="utf-8"?>
 <c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
   <d:prop><d:getetag/><c:calendar-data/></d:prop>
@@ -69,21 +102,14 @@ all=$(dav REPORT 1 "$home/tasks/" '<?xml version="1.0" encoding="utf-8"?>
   </c:filter>
 </c:calendar-query>')
 n_all=$(count "$all" 'BEGIN:VTODO')
-if printf '%s' "$all" | grep -q '{{'; then fail "unexpanded date placeholder"; fi
-echo "baikal: REPORT calendar-query VTODO ok ($n_all to-dos)"
-
-if [ "$scenario" != default ]; then
-  echo "baikal: scenario $scenario, skipping the checks for the default data"
-  echo "baikal: all good"
-  exit 0
+if [ -n "$EXPECT_TODOS" ] && [ "$n_all" -ne "$EXPECT_TODOS" ]; then
+  fail "expected $EXPECT_TODOS VTODOs, got $n_all"
 fi
-
-[ "$n_all" -eq 7 ] || fail "expected 7 VTODOs, got $n_all"
-for field in 'DUE:' 'DUE;VALUE=DATE:' 'PRIORITY:' 'X-ESTIMATED-DURATION:' 'DURATION:' 'STATUS:COMPLETED'; do
+for field in $EXPECT_TODO_FIELDS; do
   printf '%s' "$all" | grep -q "$field" || fail "no VTODO with $field"
 done
+echo "baikal: REPORT calendar-query VTODO ok ($n_all to-dos)"
 
-# 3. Only open to-dos (no COMPLETED property).
 open=$(dav REPORT 1 "$home/tasks/" '<?xml version="1.0" encoding="utf-8"?>
 <c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
   <d:prop><d:getetag/><c:calendar-data/></d:prop>
@@ -96,7 +122,9 @@ open=$(dav REPORT 1 "$home/tasks/" '<?xml version="1.0" encoding="utf-8"?>
   </c:filter>
 </c:calendar-query>')
 n_open=$(count "$open" 'BEGIN:VTODO')
-[ "$n_open" -eq 6 ] || fail "expected 6 open VTODOs, got $n_open"
+if [ -n "$EXPECT_OPEN_TODOS" ] && [ "$n_open" -ne "$EXPECT_OPEN_TODOS" ]; then
+  fail "expected $EXPECT_OPEN_TODOS open VTODOs, got $n_open"
+fi
 echo "baikal: REPORT open VTODOs ok ($n_open to-dos)"
 
 echo "baikal: all good"

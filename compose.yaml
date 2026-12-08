@@ -1,0 +1,13 @@
+# Recupero sandbox: mock backends for development and integration tests.
+# Never part of Recupero itself. See README.md.
+#
+#   docker compose up -d --wait     start everything, wait until healthy
+#   sh reset.sh                     drop all data, reseed, start
+#
+# Each mock lives in mocks/<name>/compose.yaml and is included here. Service
+# and volume names carry the mock's name, so mocks never clash.
+
+name: recupero-sandbox
+
+include:
+  - mocks/baikal/compose.yaml

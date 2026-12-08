@@ -1,0 +1,57 @@
+name: CI
+
+# Starts the sandbox and checks every mock: first start, restart with the
+# data kept, and reset.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sandbox:
+    name: sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate Compose file
+        run: docker compose config --quiet
+
+      - name: Start sandbox
+        run: docker compose up --detach --wait
+
+      - name: Check mocks
+        run: sh check.sh
+
+      - name: Check that a restart keeps the data
+        run: |
+          docker compose restart
+          docker compose up --detach --wait
+          sh check.sh
+
+      - name: Check reset with a fixed seed date
+        env:
+          SANDBOX_SEED_DATE: "2027-01-04"
+        run: sh reset.sh && sh check.sh
+
+      - name: Show logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop sandbox
+        if: always()
+        run: docker compose down --volumes

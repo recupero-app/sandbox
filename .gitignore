@@ -1,0 +1,10 @@
+# Local overrides
+/.env
+compose.override.yaml
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

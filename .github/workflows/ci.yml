@@ -55,3 +55,33 @@ jobs:
       - name: Stop sandbox
         if: always()
         run: docker compose down --volumes
+
+  action:
+    name: action
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start sandbox through the action
+        id: sandbox
+        uses: ./
+        with:
+          seed-date: "2027-01-04"
+          baikal-port: "8801"
+
+      - name: Use the outputs
+        env:
+          CALDAV_URL: ${{ steps.sandbox.outputs.caldav-url }}
+        run: |
+          test "$CALDAV_URL" = "http://127.0.0.1:8801/dav.php/"
+          curl -fsS -o /dev/null -u alex:recupero-dev -X PROPFIND -H "Depth: 0" "${CALDAV_URL}calendars/alex/"
+
+      - name: Stop sandbox
+        if: always()
+        env:
+          PROJECT: ${{ steps.sandbox.outputs.project }}
+        run: docker compose -p "${PROJECT:-recupero-sandbox}" down --volumes

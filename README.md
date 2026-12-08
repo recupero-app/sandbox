@@ -74,12 +74,44 @@ A new mock gets its own folder under `mocks/` and one line in the `include`
 list of `compose.yaml`. Its service and volume names start with the mock's
 name, and it brings a `check.sh` that `check.sh` and CI pick up.
 
-## Use in Recupero's tests
+## Use in GitHub Actions
 
-Pin a tag or commit of this repository, start it with
-`docker compose up -d --wait` and call `reset.sh` before a test run that
-needs pristine data. The [CI workflow](.github/workflows/ci.yml) shows the
-full cycle.
+The repository is also a GitHub Action that starts the sandbox, waits until
+it is healthy and runs `check.sh`. Pin it by commit SHA with the version as
+a comment, so Dependabot (`github-actions` ecosystem) keeps it current:
+
+```yaml
+- name: Start sandbox
+  id: sandbox
+  uses: recupero-app/sandbox@<commit-sha>  # vX.Y.Z
+  with:
+    seed-date: "2027-01-04"   # optional, for fixed test data
+
+# Tests talk to ${{ steps.sandbox.outputs.caldav-url }}
+
+- name: Stop sandbox
+  if: always()
+  run: docker compose -p recupero-sandbox down --volumes
+```
+
+| Input | Default | Effect |
+| --- | --- | --- |
+| `scenario` | `default` | Folder under `scenarios/` to seed from |
+| `seed-date` | today (UTC) | Day the relative sample dates count from |
+| `baikal-port` | `8800` | Host port of the CalDAV mock |
+| `check` | `true` | Run `check.sh` after the start |
+
+Outputs: `caldav-url` (`http://127.0.0.1:8800/dav.php/` by default) and
+`project` (the Compose project name, `recupero-sandbox`).
+
+To reset between test runs, call
+`docker compose -p recupero-sandbox down --volumes` and start the action
+again.
+
+## Use locally with Recupero
+
+Clone this repository, start it with `docker compose up -d --wait` and call
+`sh reset.sh` before a test run that needs pristine data.
 
 ## Licence
 

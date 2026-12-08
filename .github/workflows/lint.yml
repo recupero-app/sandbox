@@ -31,4 +31,4 @@ jobs:
         run: pipx run yamllint==1.38.0 --strict .
 
       - name: Lint shell scripts
-        run: find . -name '*.sh' -not -path './.git/*' -exec shellcheck {} +
+        run: find . -name '*.sh' -not -path './.git/*' -exec shellcheck -x {} +

@@ -18,9 +18,6 @@ const DB_FILE     = BAIKAL_ROOT . '/Specific/db/db.sqlite';
 const INSTALL_LOCK = BAIKAL_ROOT . '/Specific/INSTALL_DISABLED';
 const REALM       = 'BaikalDAV';
 
-// Test account. Public test values, documented in README.md.
-const USERNAME = 'alex';
-const PASSWORD = 'recupero-dev';
 
 // Collections: URI => [display name, components, folder in the scenario].
 // A scenario may leave a folder out; the calendar is then empty.
@@ -52,6 +49,18 @@ function seedDate(): DateTimeImmutable
         exit(1);
     }
     return $date;
+}
+
+// A required setting from the environment. The test account comes from
+// sandbox.env in the repository root, through env_file in compose.yaml.
+function env(string $name): string
+{
+    $value = getenv($name);
+    if ($value === false || $value === '') {
+        fwrite(STDERR, "seed: $name is not set (see sandbox.env)\n");
+        exit(1);
+    }
+    return $value;
 }
 
 // The scenario folder under scenarios/, from SCENARIO (default `default`).
@@ -93,6 +102,8 @@ if (is_file(DB_FILE)) {
     exit(0);
 }
 
+$username = env('RECUPERO_SANDBOX_USER');
+$password = env('RECUPERO_SANDBOX_PASSWORD');
 $scenario = scenarioDir();
 $base = seedDate();
 say('scenario ' . basename($scenario) . ', seed date ' . $base->format('Y-m-d'));
@@ -105,12 +116,12 @@ $tmp = DB_FILE . '.tmp';
 $pdo = new PDO('sqlite:' . $tmp, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec(file_get_contents(BAIKAL_ROOT . '/Core/Resources/Db/SQLite/db.sql'));
 
-$principal = 'principals/' . USERNAME;
+$principal = 'principals/' . $username;
 $pdo->prepare('INSERT INTO users (username, digesta1) VALUES (?, ?)')
-    ->execute([USERNAME, md5(USERNAME . ':' . REALM . ':' . PASSWORD)]);
+    ->execute([$username, md5($username . ':' . REALM . ':' . $password)]);
 $pdo->prepare('INSERT INTO principals (uri, email, displayname) VALUES (?, ?, ?)')
     ->execute([$principal, null, 'Alex (test user)']);
-say('created user ' . USERNAME);
+say('created user ' . $username);
 
 $backend = new Sabre\CalDAV\Backend\PDO($pdo);
 foreach (CALENDARS as $uri => [$name, $components, $folder]) {

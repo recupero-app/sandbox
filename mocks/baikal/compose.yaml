@@ -1,7 +1,7 @@
 # Baïkal CalDAV server with SQLite as a mock calendar. Included by the
 # top-level compose.yaml; start it from the repository root. See README.md.
 #
-# CalDAV: http://127.0.0.1:8800/dav.php/  (user `alex`, password `recupero-dev`)
+# CalDAV: http://127.0.0.1:8800/dav.php/, test account in ../../sandbox.env
 
 x-baikal-image: &baikal-image
   # ckulka/baikal, nginx variant, Baïkal 0.10.1. Pinned by tag and digest of
@@ -20,6 +20,8 @@ services:
       - baikal-data:/var/www/baikal/Specific
       - ./:/seed:ro
       - ../../scenarios:/scenarios:ro
+    # Test account (RECUPERO_SANDBOX_USER, RECUPERO_SANDBOX_PASSWORD).
+    env_file: ../../sandbox.env
     environment:
       # Folder under scenarios/ to seed from.
       SCENARIO: ${SANDBOX_SCENARIO:-default}
@@ -39,10 +41,12 @@ services:
     volumes:
       - baikal-config:/var/www/baikal/config
       - baikal-data:/var/www/baikal/Specific
+    # Test account, for the healthcheck.
+    env_file: ../../sandbox.env
     healthcheck:
       # Healthy once an authenticated PROPFIND on the test user's calendar
       # home succeeds, i.e. config, database and auth all work.
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "-u", "alex:recupero-dev", "-X", "PROPFIND", "-H", "Depth: 0", "http://localhost/dav.php/calendars/alex/"]
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null -u \"$$RECUPERO_SANDBOX_USER:$$RECUPERO_SANDBOX_PASSWORD\" -X PROPFIND -H 'Depth: 0' \"http://localhost/dav.php/calendars/$$RECUPERO_SANDBOX_USER/\""]
       interval: 5s
       timeout: 5s
       retries: 3

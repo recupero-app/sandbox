@@ -22,8 +22,9 @@ checks it.
 
 These credentials are public test values, not secrets. The port is bound to
 `127.0.0.1` only; set `BAIKAL_PORT` to use another host port.
-[`check.sh`](check.sh) reads `BAIKAL_URL`, `BAIKAL_PORT`, `BAIKAL_USER`,
-`BAIKAL_PASSWORD` and `SANDBOX_SCENARIO`.
+The test account comes from [`sandbox.env`](../../sandbox.env).
+[`check.sh`](check.sh) reads `BAIKAL_URL`, `BAIKAL_PORT` and
+`SANDBOX_SCENARIO`.
 
 ## How it is seeded
 

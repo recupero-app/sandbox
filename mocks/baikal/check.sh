@@ -5,9 +5,13 @@
 # anything is missing. Needs curl and grep.
 set -eu
 
+# Test account from sandbox.env in the repository root.
+# shellcheck source=SCRIPTDIR/../../sandbox.env
+. "$(dirname "$0")/../../sandbox.env"
+
 base="${BAIKAL_URL:-http://127.0.0.1:${BAIKAL_PORT:-8800}/dav.php}"
-user="${BAIKAL_USER:-alex}"
-pass="${BAIKAL_PASSWORD:-recupero-dev}"
+user="$RECUPERO_SANDBOX_USER"
+pass="$RECUPERO_SANDBOX_PASSWORD"
 scenario="${SANDBOX_SCENARIO:-default}"
 home="$base/calendars/$user"
 

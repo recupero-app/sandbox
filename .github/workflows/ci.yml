@@ -76,9 +76,18 @@ jobs:
       - name: Use the outputs
         env:
           CALDAV_URL: ${{ steps.sandbox.outputs.caldav-url }}
+          CALDAV_USER: ${{ steps.sandbox.outputs.username }}
+          CALDAV_PASSWORD: ${{ steps.sandbox.outputs.password }}
+          TASKS_URL: ${{ steps.sandbox.outputs.calendar-tasks }}
+          PERSONAL_URL: ${{ steps.sandbox.outputs.calendar-personal }}
         run: |
           test "$CALDAV_URL" = "http://127.0.0.1:8801/dav.php/"
-          curl -fsS -o /dev/null -u alex:recupero-dev -X PROPFIND -H "Depth: 0" "${CALDAV_URL}calendars/alex/"
+          test -n "$CALDAV_USER" && test -n "$CALDAV_PASSWORD"
+          test "$TASKS_URL" = "${CALDAV_URL}calendars/$CALDAV_USER/tasks/"
+          test "$PERSONAL_URL" = "${CALDAV_URL}calendars/$CALDAV_USER/personal/"
+          for url in "$TASKS_URL" "$PERSONAL_URL"; do
+            curl -fsS -o /dev/null -u "$CALDAV_USER:$CALDAV_PASSWORD" -X PROPFIND -H "Depth: 0" "$url"
+          done
 
       - name: Stop sandbox
         if: always()

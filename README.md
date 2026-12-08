@@ -36,6 +36,34 @@ again.
 Test account for the CalDAV mock: user `alex`, password `recupero-dev`.
 All ports are bound to `127.0.0.1` only.
 
+## Test account
+
+[`sandbox.env`](sandbox.env) is the only place the test account is set. The
+mocks, the checks and the GitHub Action read it from there, and so can
+tests:
+
+| Variable | Value |
+| --- | --- |
+| `RECUPERO_SANDBOX_URL` | `http://127.0.0.1:8800/dav.php/` |
+| `RECUPERO_SANDBOX_USER` | `alex` |
+| `RECUPERO_SANDBOX_PASSWORD` | `recupero-dev` |
+
+Load it into a POSIX shell before running tests locally:
+
+```sh
+set -a; . path/to/sandbox/sandbox.env; set +a
+```
+
+In PowerShell:
+
+```powershell
+Get-Content path\to\sandbox\sandbox.env | Where-Object { $_ -match '^\w+=' } |
+  ForEach-Object { $k, $v = $_ -split '=', 2; Set-Item "env:$k" $v }
+```
+
+`RECUPERO_SANDBOX_URL` assumes the default port; with `BAIKAL_PORT` set,
+adjust it.
+
 ## Scenarios
 
 The data the mocks are seeded with comes from a scenario in
@@ -66,6 +94,8 @@ after `reset.sh`.
 ```text
 compose.yaml          entry point, includes every mock
 check.sh, reset.sh    check and reset all mocks
+sandbox.env           test account, the only place it is set
+action.yml            GitHub Action that starts the sandbox
 mocks/<name>/         one mock: compose.yaml, seed, check.sh, README.md
 scenarios/<name>/     seed data shared by the mocks
 ```
@@ -87,7 +117,12 @@ a comment, so Dependabot (`github-actions` ecosystem) keeps it current:
   with:
     seed-date: "2027-01-04"   # optional, for fixed test data
 
-# Tests talk to ${{ steps.sandbox.outputs.caldav-url }}
+- name: Run integration tests
+  env:
+    RECUPERO_SANDBOX_URL: ${{ steps.sandbox.outputs.caldav-url }}
+    RECUPERO_SANDBOX_USER: ${{ steps.sandbox.outputs.username }}
+    RECUPERO_SANDBOX_PASSWORD: ${{ steps.sandbox.outputs.password }}
+  run: cargo test --test caldav
 
 - name: Stop sandbox
   if: always()
@@ -101,8 +136,18 @@ a comment, so Dependabot (`github-actions` ecosystem) keeps it current:
 | `baikal-port` | `8800` | Host port of the CalDAV mock |
 | `check` | `true` | Run `check.sh` after the start |
 
-Outputs: `caldav-url` (`http://127.0.0.1:8800/dav.php/` by default) and
-`project` (the Compose project name, `recupero-sandbox`).
+| Output | Example |
+| --- | --- |
+| `caldav-url` | `http://127.0.0.1:8800/dav.php/` |
+| `username` | `alex` |
+| `password` | `recupero-dev` |
+| `calendar-tasks` | `http://127.0.0.1:8800/dav.php/calendars/alex/tasks/` |
+| `calendar-personal` | `http://127.0.0.1:8800/dav.php/calendars/alex/personal/` |
+| `project` | `recupero-sandbox` (the Compose project name) |
+
+Username and password come from `sandbox.env`. They are public test values
+and deliberately not masked in the logs. Passing them on as shown above
+keeps them out of the code under test.
 
 To reset between test runs, call
 `docker compose -p recupero-sandbox down --volumes` and start the action

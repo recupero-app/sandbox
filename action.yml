@@ -1,0 +1,61 @@
+name: Recupero sandbox
+description: Start the Recupero sandbox (mock CalDAV server with test data) and wait until it is healthy.
+author: Recupero contributors
+
+# Use in a workflow, pinned by SHA so Dependabot keeps it current:
+#
+#   - uses: recupero-app/sandbox@<sha>  # vX.Y.Z
+#
+# Runs the Compose project from this action's own checkout, so no separate
+# checkout of this repository is needed. Ports are bound to 127.0.0.1 on the
+# runner. Stop it with `docker compose -p recupero-sandbox down --volumes`.
+
+inputs:
+  scenario:
+    description: Folder under scenarios/ to seed from.
+    required: false
+    default: default
+  seed-date:
+    description: Day the relative sample dates count from (YYYY-MM-DD, UTC). Empty means today.
+    required: false
+    default: ""
+  baikal-port:
+    description: Host port of the CalDAV mock.
+    required: false
+    default: "8800"
+  check:
+    description: Run check.sh after the start ("true" or "false").
+    required: false
+    default: "true"
+
+outputs:
+  caldav-url:
+    description: CalDAV base URL of the Baïkal mock.
+    value: http://127.0.0.1:${{ inputs.baikal-port }}/dav.php/
+  project:
+    description: Compose project name, for `docker compose -p <project> ...`.
+    value: recupero-sandbox
+
+runs:
+  using: composite
+  steps:
+    - name: Start sandbox
+      shell: sh
+      env:
+        SANDBOX_SCENARIO: ${{ inputs.scenario }}
+        SANDBOX_SEED_DATE: ${{ inputs.seed-date }}
+        BAIKAL_PORT: ${{ inputs.baikal-port }}
+      run: docker compose -f "$GITHUB_ACTION_PATH/compose.yaml" up --detach --wait
+
+    - name: Check sandbox
+      if: inputs.check == 'true'
+      shell: sh
+      env:
+        SANDBOX_SCENARIO: ${{ inputs.scenario }}
+        BAIKAL_PORT: ${{ inputs.baikal-port }}
+      run: sh "$GITHUB_ACTION_PATH/check.sh"
+
+    - name: Show sandbox logs
+      if: failure()
+      shell: sh
+      run: docker compose -f "$GITHUB_ACTION_PATH/compose.yaml" logs

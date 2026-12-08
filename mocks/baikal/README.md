@@ -14,6 +14,7 @@ checks it.
 | What | Value |
 | --- | --- |
 | CalDAV base URL | `http://127.0.0.1:8800/dav.php/` |
+| Service discovery | `http://127.0.0.1:8800/.well-known/caldav` → `302`, `Location: /dav.php` |
 | Calendar home | `/dav.php/calendars/alex/` |
 | To-do collection | `/dav.php/calendars/alex/tasks/` (VTODO only) |
 | Event collection | `/dav.php/calendars/alex/personal/` (VEVENT only) |
@@ -25,6 +26,16 @@ These credentials are public test values, not secrets. The port is bound to
 The test account comes from [`sandbox.env`](../../sandbox.env).
 [`check.sh`](check.sh) reads `BAIKAL_URL`, `BAIKAL_PORT` and
 `SANDBOX_SCENARIO`.
+
+## Service discovery
+
+The image's nginx listens on port 80 inside the container and would send
+absolute redirects without the mapped host port
+(`Location: http://127.0.0.1/dav.php`). Clients that only follow
+same-origin redirects then fail on `/.well-known/caldav`.
+[`nginx/relative-redirects.conf`](nginx/relative-redirects.conf) sets
+`absolute_redirect off`, so the redirect is relative and works with any
+port. `check.sh` checks this on every run.
 
 ## How it is seeded
 

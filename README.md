@@ -23,7 +23,8 @@ sh reset.sh                   # drop all data, reseed, start
 
 On Windows, run the `.sh` scripts in Git Bash or WSL.
 
-The first start seeds every mock. Later starts keep the existing data,
+The first start builds the Baïkal image (it downloads the official release,
+so it needs network access) and seeds every mock. Later starts keep the existing data,
 including anything a client changed. `reset.sh` removes the data and seeds
 again.
 
@@ -69,7 +70,8 @@ adjust it.
 The data the mocks are seeded with comes from a scenario in
 [`scenarios/`](scenarios/README.md): `default` for reading to-dos, unless
 you choose another one such as `full-week`, a busy week over six calendars
-for planning tests:
+for planning tests, or `baikal-admin-calendar`, a calendar as Baïkal's admin
+UI creates it, which breaks `<c:expand>`:
 
 ```sh
 SANDBOX_SCENARIO=full-week SANDBOX_SEED_DATE=2027-01-04 sh reset.sh
@@ -97,7 +99,7 @@ compose.yaml          entry point, includes every mock
 check.sh, reset.sh    check and reset all mocks
 sandbox.env           test account, the only place it is set
 action.yml            GitHub Action that starts the sandbox
-mocks/<name>/         one mock: compose.yaml, seed, check.sh, README.md
+mocks/<name>/         one mock: compose.yaml, Dockerfile, seed, check.sh, README.md
 scenarios/<name>/     seed data shared by the mocks
 ```
 
@@ -161,5 +163,5 @@ Clone this repository, start it with `docker compose up -d --wait` and call
 
 ## Licence
 
-[MIT](LICENSE). The mocks run third-party images under their own licences;
+[MIT](LICENSE). The mocks run third-party software under its own licences;
 each mock's README names them.

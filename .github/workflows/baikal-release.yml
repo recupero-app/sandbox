@@ -1,0 +1,52 @@
+name: Baïkal release
+
+# Dependabot keeps the PHP base image of mocks/baikal/Dockerfile current but
+# cannot track Baïkal itself, which ships as a GitHub release zip. This
+# opens an issue when sabre-io/Baikal has a newer release than the
+# Dockerfile's BAIKAL_VERSION.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare with the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          pinned=$(sed -n 's/^ARG BAIKAL_VERSION=//p' mocks/baikal/Dockerfile)
+          latest=$(gh release view --repo sabre-io/Baikal --json tagName --jq .tagName)
+          echo "pinned $pinned, latest $latest"
+          if [ -z "$pinned" ] || [ -z "$latest" ]; then
+            echo "::error::could not read the versions"
+            exit 1
+          fi
+          if [ "$pinned" = "$latest" ]; then
+            exit 0
+          fi
+          title="Update the Baïkal mock to $latest"
+          if gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" --json number --jq '.[].number' | grep -q .; then
+            echo "issue already open"
+            exit 0
+          fi
+          gh issue create --repo "$REPO" --title "$title" --body "Baïkal $latest is out: https://github.com/sabre-io/Baikal/releases/tag/$latest
+
+          The mock pins $pinned. Raise \`BAIKAL_VERSION\` and \`BAIKAL_SHA256\` (sha256 of \`baikal-$latest.zip\`) in \`mocks/baikal/Dockerfile\`, then check the scenarios with \`sh reset.sh && sh check.sh\`."

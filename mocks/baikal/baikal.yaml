@@ -4,7 +4,9 @@
 # Admin UI: user `admin`, password `recupero-dev`.
 # admin_passwordhash = sha256("admin:" + auth_realm + ":" + password)
 system:
-  configured_version: "0.10.1"
+  # seed.php fills in the Baïkal version of the image. A lower version than
+  # the running one would send every request to the upgrade wizard.
+  configured_version: "{{BAIKAL_VERSION}}"
   timezone: "Europe/Berlin"
   card_enabled: false
   cal_enabled: true

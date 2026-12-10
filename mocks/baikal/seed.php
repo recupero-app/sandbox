@@ -27,6 +27,7 @@ const BASE_CALENDARS = [
 ];
 
 require BAIKAL_ROOT . '/vendor/autoload.php';
+require_once BAIKAL_ROOT . '/Core/Distrib.php'; // BAIKAL_VERSION
 
 function say(string $msg): void
 {
@@ -117,8 +118,9 @@ function expandDates(string $data, DateTimeImmutable $base): string
 }
 
 if (!is_file(CONFIG_FILE)) {
-    copy(SEED_DIR . '/baikal.yaml', CONFIG_FILE) or exit(1);
-    say('wrote ' . CONFIG_FILE);
+    $config = str_replace('{{BAIKAL_VERSION}}', BAIKAL_VERSION, file_get_contents(SEED_DIR . '/baikal.yaml'));
+    file_put_contents(CONFIG_FILE, $config) !== false or exit(1);
+    say('wrote ' . CONFIG_FILE . ' for Baïkal ' . BAIKAL_VERSION);
 }
 
 // Lock the web installer, as Baïkal does after a manual installation.
@@ -154,11 +156,18 @@ say('created user ' . $username);
 
 $backend = new Sabre\CalDAV\Backend\PDO($pdo);
 foreach (calendars($scenario) as $uri => [$name, $components]) {
-    [$calendarId] = $backend->createCalendar($principal, $uri, [
+    $props = [
         '{DAV:}displayname' => $name,
         '{urn:ietf:params:xml:ns:caldav}supported-calendar-component-set'
             => new Sabre\CalDAV\Xml\Property\SupportedCalendarComponentSet($components),
-    ]);
+    ];
+    // Optional calendar-timezone, stored as is. Baïkal's admin UI stores a
+    // bare identifier such as `Europe/Berlin` there, which breaks <c:expand>.
+    $tzFile = "$scenario/$uri/timezone.txt";
+    if (is_file($tzFile)) {
+        $props['{urn:ietf:params:xml:ns:caldav}calendar-timezone'] = trim(file_get_contents($tzFile));
+    }
+    [$calendarId] = $backend->createCalendar($principal, $uri, $props);
     $files = glob("$scenario/$uri/*.ics") ?: [];
     sort($files);
     foreach ($files as $file) {

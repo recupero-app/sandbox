@@ -52,6 +52,7 @@ EXPECT_TODOS=""
 EXPECT_OPEN_TODOS=""
 EXPECT_TODO_FIELDS=""
 EXPECT_OBJECTS=""
+EXPECT_EXPAND_FAILS=""
 expected="$(dirname "$0")/../../scenarios/$scenario/expected.env"
 if [ -f "$expected" ]; then
   # shellcheck source=/dev/null
@@ -93,7 +94,30 @@ for cal in $EXPECT_CALENDARS; do
   echo "baikal: REPORT $cal ok ($n objects)"
 done
 
-# 3. To-dos: all, with the expected fields, and only the open ones.
+# 3. Events with <c:expand>, as clients read busy times: HTTP 207, except in
+#    the calendars of EXPECT_EXPAND_FAILS, which must reproduce the HTTP 500
+#    of a calendar-timezone that is not a VCALENDAR.
+start=$(date -u +%Y%m%dT000000Z)
+end=$(date -u -d '+30 days' +%Y%m%dT000000Z 2>/dev/null || date -u -v+30d +%Y%m%dT000000Z)
+query_expand="<?xml version=\"1.0\" encoding=\"utf-8\"?>
+<c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\">
+  <d:prop><d:getetag/><c:calendar-data><c:expand start=\"$start\" end=\"$end\"/></c:calendar-data></d:prop>
+  <c:filter><c:comp-filter name=\"VCALENDAR\"><c:comp-filter name=\"VEVENT\">
+    <c:time-range start=\"$start\" end=\"$end\"/>
+  </c:comp-filter></c:comp-filter></c:filter>
+</c:calendar-query>"
+for cal in $EXPECT_CALENDARS; do
+  want=207
+  for broken in $EXPECT_EXPAND_FAILS; do
+    if [ "$broken" = "$cal" ]; then want=500; fi
+  done
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -u "$user:$pass" -X REPORT -H 'Depth: 1' \
+    -H 'Content-Type: application/xml; charset=utf-8' --data "$query_expand" "$home/$cal/")
+  [ "$code" = "$want" ] || fail "REPORT with expand on $cal: HTTP $code, expected $want"
+  echo "baikal: REPORT $cal with expand ok (HTTP $code)"
+done
+
+# 4. To-dos: all, with the expected fields, and only the open ones.
 all=$(dav REPORT 1 "$home/tasks/" '<?xml version="1.0" encoding="utf-8"?>
 <c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
   <d:prop><d:getetag/><c:calendar-data/></d:prop>

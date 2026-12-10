@@ -12,6 +12,7 @@ SANDBOX_SCENARIO=full-week sh reset.sh
 | --- | --- |
 | [`default`](#default) | Reading to-dos: the forms of due date, priority and estimate |
 | [`full-week`](#full-week) | Planning: a busy week over several calendars, recurrence, time zones |
+| [`baikal-admin-calendar`](#baikal-admin-calendar) | A calendar as Baïkal's admin UI creates it, where `<c:expand>` fails with HTTP 500 |
 
 Scenario and folder names use lowercase letters, digits and hyphens.
 
@@ -27,7 +28,8 @@ after the folder, with one `.ics` file per object:
 | any other, e.g. `work/` | events or to-dos | one calendar per folder, for the components its files contain |
 
 `tasks` and `personal` exist in every scenario, empty if the folder is
-missing. Files are seeded in name order.
+missing. Files are seeded in name order. A `timezone.txt` in a folder sets
+that calendar's `calendar-timezone` to its content, stored as is.
 
 `expected.env` tells `mocks/*/check.sh` what to expect: calendars, object
 counts and to-do fields. When you change a scenario, update it too. Without
@@ -105,3 +107,27 @@ to +9 an own conference (`OPAQUE`).
 | `04-write-documentation.ics` | day +6, 17:00 | 4 h | `PERCENT-COMPLETE:50`, in process |
 | `05-fix-heating.ics` | none | 90 min | `PRIORITY:1` |
 | `06-plan-summer-trip.ics` | day +30, 17:00 | 2 h | far beyond a 14-day horizon |
+
+## `baikal-admin-calendar`
+
+The calendar `default` as Baïkal's admin UI creates it for a new user:
+events and to-dos, and `Europe/Berlin` as a bare identifier in its
+`calendar-timezone` (`default/timezone.txt`). On it, every REPORT with
+`<c:expand>` fails with HTTP 500, whatever objects it holds; without
+expansion it works. See
+[the Baïkal mock](../mocks/baikal/README.md#calendars-made-by-baïkals-admin-ui).
+`check.sh` expects the HTTP 500 there and HTTP 207 in the other calendars.
+
+| Calendar | File | What it covers |
+| --- | --- | --- |
+| `default` | `01-review-meeting.ics` | event day +1, 09:00–10:00Z: busy time a client loses to the HTTP 500 |
+| `default` | `02-due-and-duration.ics` | to-do with `DUE` day +5 and `DURATION:PT2H`, which RFC 5545 forbids |
+| `tasks` | `01-due-and-duration.ics` | the same kind of to-do in a normal calendar: expansion works there |
+| `personal` | `01-team-meeting.ics` | event day +1, 13:00–14:00Z in a normal calendar |
+| `default`, `personal` | `03-ics-injection.ics`, `02-ics-injection.ics` | verbatim event from an ICS-injection test: fixed date 2026-12-20 18:00 `TZID=Europe/Berlin` without VTIMEZONE, no `DTEND`, fullwidth `＠` in `UID`, `BEGIN:VALARM` injected as text into `DESCRIPTION`. Expands fine in `personal` |
+
+The to-do with `DUE` and `DURATION` and then the injection event were
+suspects for the HTTP 500 on a real Baïkal 0.13.0. Baïkal 0.10.1 and 0.13.0
+accept and expand both without error in a normal calendar; the
+`calendar-timezone` is the cause. A client that narrows the failure down to
+one object blames whichever event the calendar holds.

@@ -4,9 +4,11 @@
 # CalDAV: http://127.0.0.1:8800/dav.php/, test account in ../../sandbox.env
 
 x-baikal-image: &baikal-image
-  # ckulka/baikal, nginx variant, Baïkal 0.10.1. Pinned by tag and digest of
-  # the multi-platform index.
-  image: docker.io/ckulka/baikal:0.10.1-nginx@sha256:434bdd162247cc6aa6f878c9b4dce6216e39e79526b980453b13812d5f8ebf4b
+  # Built locally from Dockerfile: official Baïkal release on the official
+  # PHP image. Versions and pins are in the Dockerfile. Both services share
+  # the build cache, so it is built once.
+  build:
+    context: .
 
 services:
   # One-shot: writes config/baikal.yaml and the SQLite database with the test
@@ -41,8 +43,6 @@ services:
     volumes:
       - baikal-config:/var/www/baikal/config
       - baikal-data:/var/www/baikal/Specific
-      # Relative redirects, so /.well-known/caldav keeps the mapped port.
-      - ./nginx/relative-redirects.conf:/etc/nginx/conf.d/relative-redirects.conf:ro
     # Test account, for the healthcheck.
     env_file: ../../sandbox.env
     healthcheck:

@@ -26,3 +26,25 @@ updates:
       mocks:
         patterns:
           - "*"
+
+  # Base images of the mocks' own Dockerfiles (mocks/<name>/Dockerfile).
+  # Baïkal itself is watched by .github/workflows/baikal-release.yml.
+  - package-ecosystem: docker
+    directories:
+      - /mocks/*
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      # The Baïkal mock stays on PHP 8.2, the oldest PHP Baïkal 0.13
+      # supports; only patch releases and new digests.
+      - dependency-name: php
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+    groups:
+      mock-images:
+        patterns:
+          - "*"

@@ -25,7 +25,8 @@ RUN apk add --no-cache nginx curl \
  && rm /tmp/baikal.zip \
  && chown -R www-data:www-data /var/www/baikal \
  && ln -sf /dev/stdout /var/log/nginx/access.log \
- && ln -sf /dev/stderr /var/log/nginx/error.log
+ && ln -sf /dev/stderr /var/log/nginx/error.log \
+ && mkdir -p /etc/nginx/baikal.d
 
 COPY nginx/baikal.conf /etc/nginx/http.d/default.conf
 COPY start.sh /usr/local/bin/baikal-start

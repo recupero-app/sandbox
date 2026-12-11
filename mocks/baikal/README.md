@@ -24,8 +24,8 @@ checks it.
 These credentials are public test values, not secrets. The port is bound to
 `127.0.0.1` only; set `BAIKAL_PORT` to use another host port.
 The test account comes from [`sandbox.env`](../../sandbox.env).
-[`check.sh`](check.sh) reads `BAIKAL_URL`, `BAIKAL_PORT` and
-`SANDBOX_SCENARIO`.
+[`check.sh`](check.sh) reads `BAIKAL_URL`, `BAIKAL_PORT`,
+`SANDBOX_SCENARIO` and `SANDBOX_SCENARIOS_DIR`.
 
 ## Service discovery
 
@@ -37,10 +37,17 @@ The site configuration [`nginx/baikal.conf`](nginx/baikal.conf) sets
 `absolute_redirect off`, so the redirect is relative and works with any
 port. `check.sh` checks this on every run.
 
+The server block also includes every `*.conf` in `/etc/nginx/baikal.d/`,
+after its own locations. The folder is empty in the image; a Compose file
+of your own can mount snippets into it, see
+[Extend the sandbox](../../README.md#extend-the-sandbox).
+
 ## How it is seeded
 
 The one-shot `baikal-seed` service runs [`seed.php`](seed.php) inside the
-Baïkal image before the server starts. It copies
+Baïkal image before the server starts. It takes the scenario from
+`SANDBOX_SCENARIOS_DIR` (mounted at `/scenarios-external`) if that has one
+of the name, else from `scenarios/`. It copies
 [`baikal.yaml`](baikal.yaml) into place, locks the web installer and builds
 the SQLite database through sabre/dav's own PDO backend, so the stored
 objects look exactly like ones written over CalDAV. It fills in

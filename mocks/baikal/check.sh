@@ -1,7 +1,8 @@
 #!/bin/sh
 # Checks the running Baïkal mock over CalDAV with curl: discovers the
 # calendars with PROPFIND and fetches every calendar with REPORT. Counts and
-# fields come from scenarios/<name>/expected.env. Exits non-zero if
+# fields come from expected.env of the scenario, in SANDBOX_SCENARIOS_DIR or
+# scenarios/. Exits non-zero if
 # anything is missing. Needs curl and grep.
 set -eu
 
@@ -53,7 +54,11 @@ EXPECT_OPEN_TODOS=""
 EXPECT_TODO_FIELDS=""
 EXPECT_OBJECTS=""
 EXPECT_EXPAND_FAILS=""
+# Like seed.php, an external scenario of the same name wins.
 expected="$(dirname "$0")/../../scenarios/$scenario/expected.env"
+if [ -n "${SANDBOX_SCENARIOS_DIR:-}" ] && [ -d "$SANDBOX_SCENARIOS_DIR/$scenario" ]; then
+  expected="$SANDBOX_SCENARIOS_DIR/$scenario/expected.env"
+fi
 if [ -f "$expected" ]; then
   # shellcheck source=/dev/null
   . "$expected"

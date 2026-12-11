@@ -66,7 +66,7 @@ jobs:
       - name: Check an external scenarios folder and a Compose override
         env:
           SANDBOX_SCENARIOS_DIR: tests/fixtures/scenarios
-          COMPOSE_FILE: compose.yaml:tests/fixtures/compose.override.yaml
+          COMPOSE_FILE: compose.yaml:tests/fixtures/compose.extra.yaml
         run: |
           sh reset.sh && sh check.sh
           curl -fsS http://127.0.0.1:8800/sandbox-fixture
@@ -134,7 +134,7 @@ jobs:
           baikal-port: "8802"
           scenarios-path: tests/fixtures/scenarios
           compose-files: |
-            tests/fixtures/compose.override.yaml
+            tests/fixtures/compose.extra.yaml
 
       - name: Check the override and the project output
         env:

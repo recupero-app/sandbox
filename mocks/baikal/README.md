@@ -18,8 +18,8 @@ checks it.
 | Calendar home | `/dav.php/calendars/alex/` |
 | To-do collection | `/dav.php/calendars/alex/tasks/` (VTODO only) |
 | Event collection | `/dav.php/calendars/alex/personal/` (VEVENT only) |
-| CalDAV user | `alex`, password `recupero-dev` (HTTP Basic) |
-| Web admin | `http://127.0.0.1:8800/admin/`, user `admin`, password `recupero-dev` |
+| CalDAV user | `alex`, password `caldav-sandbox` (HTTP Basic) |
+| Web admin | `http://127.0.0.1:8800/admin/`, user `admin`, password `caldav-sandbox` |
 
 These credentials are public test values, not secrets. The port is bound to
 `127.0.0.1` only; set `BAIKAL_PORT` to use another host port.
@@ -86,6 +86,7 @@ The scenario `baikal-admin-calendar` reproduces it with
   issue when a newer Baïkal is released. After a bump, check that the
   database schema still matches what `seed.php` expects; CI does this on
   every pull request.
-- Baïkal itself is licensed under the GPL-3.0. That is fine here: Recupero
-  (MIT) only talks to it over the network as an external test container and
-  never distributes or links it.
+- Baïkal itself is licensed under the GPL-3.0. That is fine here: this
+  repository (MIT) only builds a test container from the official release,
+  and the clients under test only talk to it over the network; neither
+  distributes or links it.

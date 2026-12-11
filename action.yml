@@ -1,14 +1,14 @@
-name: Recupero sandbox
-description: Start the Recupero sandbox (mock CalDAV server with test data) and wait until it is healthy.
-author: Recupero contributors
+name: CalDAV sandbox (Baïkal)
+description: Start a Baïkal CalDAV server with a test account and seed data, and wait until it is healthy.
+author: Schreibtischhelden
 
 # Use in a workflow, pinned by SHA so Dependabot keeps it current:
 #
-#   - uses: recupero-app/sandbox@<sha>  # vX.Y.Z
+#   - uses: schreibtischhelden/caldav-sandbox-baikal@<sha>  # vX.Y.Z
 #
 # Runs the Compose project from this action's own checkout, so no separate
 # checkout of this repository is needed. Ports are bound to 127.0.0.1 on the
-# runner. Stop it with `docker compose -p recupero-sandbox down --volumes`.
+# runner. Stop it with `docker compose -p caldav-sandbox-baikal down --volumes`.
 
 inputs:
   scenario:
@@ -46,7 +46,7 @@ outputs:
     value: ${{ steps.account.outputs.calendar-personal }}
   project:
     description: Compose project name, for `docker compose -p <project> ...`.
-    value: recupero-sandbox
+    value: caldav-sandbox-baikal
 
 runs:
   using: composite
@@ -61,11 +61,11 @@ runs:
       run: |
         . "$GITHUB_ACTION_PATH/sandbox.env"
         url="http://127.0.0.1:${BAIKAL_PORT}/dav.php/"
-        home="${url}calendars/${RECUPERO_SANDBOX_USER}"
+        home="${url}calendars/${CALDAV_SANDBOX_USER}"
         {
           echo "caldav-url=$url"
-          echo "username=$RECUPERO_SANDBOX_USER"
-          echo "password=$RECUPERO_SANDBOX_PASSWORD"
+          echo "username=$CALDAV_SANDBOX_USER"
+          echo "password=$CALDAV_SANDBOX_PASSWORD"
           echo "calendar-tasks=$home/tasks/"
           echo "calendar-personal=$home/personal/"
         } >> "$GITHUB_OUTPUT"

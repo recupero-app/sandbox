@@ -22,7 +22,7 @@ services:
       - baikal-data:/var/www/baikal/Specific
       - ./:/seed:ro
       - ../../scenarios:/scenarios:ro
-    # Test account (RECUPERO_SANDBOX_USER, RECUPERO_SANDBOX_PASSWORD).
+    # Test account (CALDAV_SANDBOX_USER, CALDAV_SANDBOX_PASSWORD).
     env_file: ../../sandbox.env
     environment:
       # Folder under scenarios/ to seed from.
@@ -48,7 +48,7 @@ services:
     healthcheck:
       # Healthy once an authenticated PROPFIND on the test user's calendar
       # home succeeds, i.e. config, database and auth all work.
-      test: ["CMD-SHELL", "curl -fsS -o /dev/null -u \"$$RECUPERO_SANDBOX_USER:$$RECUPERO_SANDBOX_PASSWORD\" -X PROPFIND -H 'Depth: 0' \"http://localhost/dav.php/calendars/$$RECUPERO_SANDBOX_USER/\""]
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null -u \"$$CALDAV_SANDBOX_USER:$$CALDAV_SANDBOX_PASSWORD\" -X PROPFIND -H 'Depth: 0' \"http://localhost/dav.php/calendars/$$CALDAV_SANDBOX_USER/\""]
       interval: 5s
       timeout: 5s
       retries: 3

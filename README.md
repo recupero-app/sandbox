@@ -1,13 +1,16 @@
-# Recupero sandbox
+# CalDAV sandbox (Baïkal)
 
-Mock backends for developing and testing
-[Recupero](https://github.com/recupero-app/recupero), the self-hosted calendar
-that schedules your tasks. One command starts them with a test account and
-sample data; one command resets them.
+A CalDAV server for developing and testing CalDAV clients: Baïkal with
+SQLite, a test account and seed data with to-dos and events. One command
+starts it, one command resets it, and it runs as a GitHub Action in CI. No
+web installer, no manual setup.
 
-The sandbox is a development and test tool only. It is never part of a
-Recupero release. All credentials in this repository are public test values,
-not secrets.
+It started as the test setup of
+[Recupero](https://github.com/recupero-app/recupero), a self-hosted calendar
+that schedules your tasks, and works for any CalDAV client.
+
+The sandbox is a development and test tool only. All credentials in this
+repository are public test values, not secrets.
 
 ## Quick start
 
@@ -24,9 +27,9 @@ sh reset.sh                   # drop all data, reseed, start
 On Windows, run the `.sh` scripts in Git Bash or WSL.
 
 The first start builds the Baïkal image (it downloads the official release,
-so it needs network access) and seeds every mock. Later starts keep the existing data,
-including anything a client changed. `reset.sh` removes the data and seeds
-again.
+so it needs network access) and seeds every mock. Later starts keep the
+existing data, including anything a client changed. `reset.sh` removes
+the data and seeds again.
 
 ## Mocks
 
@@ -34,7 +37,7 @@ again.
 | --- | --- | --- | --- |
 | `baikal` | CalDAV server (Baïkal, SQLite) | `http://127.0.0.1:8800/dav.php/` | [mocks/baikal](mocks/baikal/README.md) |
 
-Test account for the CalDAV mock: user `alex`, password `recupero-dev`.
+Test account for the CalDAV mock: user `alex`, password `caldav-sandbox`.
 All ports are bound to `127.0.0.1` only.
 
 ## Test account
@@ -45,14 +48,14 @@ tests:
 
 | Variable | Value |
 | --- | --- |
-| `RECUPERO_SANDBOX_URL` | `http://127.0.0.1:8800/dav.php/` |
-| `RECUPERO_SANDBOX_USER` | `alex` |
-| `RECUPERO_SANDBOX_PASSWORD` | `recupero-dev` |
+| `CALDAV_SANDBOX_URL` | `http://127.0.0.1:8800/dav.php/` |
+| `CALDAV_SANDBOX_USER` | `alex` |
+| `CALDAV_SANDBOX_PASSWORD` | `caldav-sandbox` |
 
 Load it into a POSIX shell before running tests locally:
 
 ```sh
-set -a; . path/to/sandbox/sandbox.env; set +a
+set -a; . path/to/caldav-sandbox-baikal/sandbox.env; set +a
 ```
 
 In PowerShell:
@@ -62,7 +65,7 @@ Get-Content path\to\sandbox\sandbox.env | Where-Object { $_ -match '^\w+=' } |
   ForEach-Object { $k, $v = $_ -split '=', 2; Set-Item "env:$k" $v }
 ```
 
-`RECUPERO_SANDBOX_URL` assumes the default port; with `BAIKAL_PORT` set,
+`CALDAV_SANDBOX_URL` assumes the default port; with `BAIKAL_PORT` set,
 adjust it.
 
 ## Scenarios
@@ -116,20 +119,22 @@ a comment, so Dependabot (`github-actions` ecosystem) keeps it current:
 ```yaml
 - name: Start sandbox
   id: sandbox
-  uses: recupero-app/sandbox@<commit-sha>  # vX.Y.Z
+  uses: schreibtischhelden/caldav-sandbox-baikal@<commit-sha>  # vX.Y.Z
   with:
     seed-date: "2027-01-04"   # optional, for fixed test data
 
 - name: Run integration tests
   env:
-    RECUPERO_SANDBOX_URL: ${{ steps.sandbox.outputs.caldav-url }}
-    RECUPERO_SANDBOX_USER: ${{ steps.sandbox.outputs.username }}
-    RECUPERO_SANDBOX_PASSWORD: ${{ steps.sandbox.outputs.password }}
-  run: cargo test --test caldav
+    CALDAV_SANDBOX_URL: ${{ steps.sandbox.outputs.caldav-url }}
+    CALDAV_SANDBOX_USER: ${{ steps.sandbox.outputs.username }}
+    CALDAV_SANDBOX_PASSWORD: ${{ steps.sandbox.outputs.password }}
+  run: your-test-command   # for example cargo test, pytest or npm test
 
 - name: Stop sandbox
   if: always()
-  run: docker compose -p recupero-sandbox down --volumes
+  env:
+    PROJECT: ${{ steps.sandbox.outputs.project }}
+  run: docker compose -p "$PROJECT" down --volumes
 ```
 
 | Input | Default | Effect |
@@ -143,23 +148,33 @@ a comment, so Dependabot (`github-actions` ecosystem) keeps it current:
 | --- | --- |
 | `caldav-url` | `http://127.0.0.1:8800/dav.php/` |
 | `username` | `alex` |
-| `password` | `recupero-dev` |
+| `password` | `caldav-sandbox` |
 | `calendar-tasks` | `http://127.0.0.1:8800/dav.php/calendars/alex/tasks/` |
 | `calendar-personal` | `http://127.0.0.1:8800/dav.php/calendars/alex/personal/` |
-| `project` | `recupero-sandbox` (the Compose project name) |
+| `project` | `caldav-sandbox-baikal` (the Compose project name) |
 
 Username and password come from `sandbox.env`. They are public test values
 and deliberately not masked in the logs. Passing them on as shown above
 keeps them out of the code under test.
 
 To reset between test runs, call
-`docker compose -p recupero-sandbox down --volumes` and start the action
+`docker compose -p caldav-sandbox-baikal down --volumes` and start the action
 again.
 
-## Use locally with Recupero
+## Use it in your own tests
 
-Clone this repository, start it with `docker compose up -d --wait` and call
+Locally: clone this repository next to your project, start it with
+`docker compose up -d --wait`, load `sandbox.env` as shown above and call
 `sh reset.sh` before a test run that needs pristine data.
+
+In CI: use the GitHub Action as shown above. Your tests read the account
+from the variables you map the outputs to, so they never hard-code it.
+The scenarios are plain `.ics` files. In a clone, a scenario of your own is
+a folder under `scenarios/` with one folder per calendar and an
+`expected.env` for `check.sh`, see [`scenarios/README.md`](scenarios/README.md).
+
+Recupero, for example, pins the action by SHA in its CI and maps the
+outputs to its own `RECUPERO_SANDBOX_*` variables.
 
 ## Licence
 

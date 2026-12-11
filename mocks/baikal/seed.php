@@ -1,9 +1,9 @@
 <?php
 // Seeds the Baïkal mock: configuration, SQLite schema, test user and the
-// data of one scenario from scenarios/. It runs in the one-shot
-// `baikal-seed` service of compose.yaml, inside the Baïkal image, and uses
-// sabre/dav's own PDO backend so the stored objects look exactly like ones
-// written over CalDAV.
+// data of one scenario from scenarios/ or SANDBOX_SCENARIOS_DIR. It runs in
+// the one-shot `baikal-seed` service of compose.yaml, inside the Baïkal
+// image, and uses sabre/dav's own PDO backend so the stored objects look
+// exactly like ones written over CalDAV.
 //
 // Idempotent: if the database already exists, nothing is changed. To start
 // over, remove the volumes (see reset.sh in the repository root).
@@ -12,6 +12,9 @@ declare(strict_types=1);
 
 const SEED_DIR      = '/seed';
 const SCENARIOS_DIR = '/scenarios';
+// SANDBOX_SCENARIOS_DIR, see compose.yaml. Without it, the same folder as
+// SCENARIOS_DIR. Searched first, so its scenarios win on a name clash.
+const EXTERNAL_SCENARIOS_DIR = '/scenarios-external';
 const BAIKAL_ROOT   = '/var/www/baikal';
 const CONFIG_FILE = BAIKAL_ROOT . '/config/baikal.yaml';
 const DB_FILE     = BAIKAL_ROOT . '/Specific/db/db.sqlite';
@@ -64,19 +67,23 @@ function env(string $name): string
     return $value;
 }
 
-// The scenario folder under scenarios/, from SCENARIO (default `default`).
+// The scenario folder, from SCENARIO (default `default`): from the external
+// scenarios folder if it has one of that name, else from scenarios/.
 function scenarioDir(): string
 {
     $name = getenv('SCENARIO');
     if ($name === false || $name === '') {
         $name = 'default';
     }
-    $dir = SCENARIOS_DIR . '/' . $name;
-    if (!preg_match('/^[a-z0-9][a-z0-9-]*$/', $name) || !is_dir($dir)) {
-        fwrite(STDERR, "seed: no scenario '$name' in scenarios/\n");
-        exit(1);
+    if (preg_match('/^[a-z0-9][a-z0-9-]*$/', $name)) {
+        foreach ([EXTERNAL_SCENARIOS_DIR, SCENARIOS_DIR] as $root) {
+            if (is_dir("$root/$name")) {
+                return "$root/$name";
+            }
+        }
     }
-    return $dir;
+    fwrite(STDERR, "seed: no scenario '$name' in scenarios/ or SANDBOX_SCENARIOS_DIR\n");
+    exit(1);
 }
 
 // The calendars to create: the base calendars plus one per folder of the

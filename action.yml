@@ -12,7 +12,7 @@ author: Schreibtischhelden
 
 inputs:
   scenario:
-    description: Folder under scenarios/ to seed from.
+    description: Scenario to seed from, a folder under scenarios/ or scenarios-path.
     required: false
     default: default
   seed-date:
@@ -27,6 +27,21 @@ inputs:
     description: Run check.sh after the start ("true" or "false").
     required: false
     default: "true"
+  scenarios-path:
+    description: >-
+      Folder with scenarios of your own, relative to the workspace or absolute.
+      Searched before scenarios/, so a scenario of the same name wins. Empty
+      means scenarios/ only.
+    required: false
+    default: ""
+  compose-files:
+    description: >-
+      Compose files of your own, merged over the sandbox's, one per line,
+      relative to the workspace or absolute. Relative paths inside them count
+      from the sandbox's directory, so use absolute ones such as
+      ${GITHUB_WORKSPACE}/... there.
+    required: false
+    default: ""
 
 outputs:
   caldav-url:
@@ -70,23 +85,75 @@ runs:
           echo "calendar-personal=$home/personal/"
         } >> "$GITHUB_OUTPUT"
 
+    # Turns scenarios-path and compose-files into absolute paths: the
+    # scenarios folder for SANDBOX_SCENARIOS_DIR, and the sandbox's
+    # compose.yaml followed by the extra files for COMPOSE_FILE.
+    - name: Resolve paths
+      id: paths
+      shell: sh
+      env:
+        SCENARIOS_PATH: ${{ inputs.scenarios-path }}
+        COMPOSE_FILES: ${{ inputs.compose-files }}
+      run: |
+        set -eu
+        absolute() {
+          case "$1" in
+            /*) printf '%s' "$1" ;;
+            *) printf '%s/%s' "$GITHUB_WORKSPACE" "$1" ;;
+          esac
+        }
+        scenarios=""
+        if [ -n "$SCENARIOS_PATH" ]; then
+          scenarios=$(absolute "$SCENARIOS_PATH")
+          [ -d "$scenarios" ] || { echo "::error::scenarios-path: no folder $scenarios"; exit 1; }
+          scenarios=$(cd "$scenarios" && pwd)
+        fi
+        files="$GITHUB_ACTION_PATH/compose.yaml"
+        while IFS= read -r file; do
+          file=$(printf '%s' "$file" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+          [ -n "$file" ] || continue
+          file=$(absolute "$file")
+          case "$file" in
+            *:*) echo "::error::compose-files: no ':' allowed in $file"; exit 1 ;;
+          esac
+          [ -f "$file" ] || { echo "::error::compose-files: no file $file"; exit 1; }
+          files="$files:$file"
+        done <<EOF
+        $COMPOSE_FILES
+        EOF
+        {
+          echo "scenarios-dir=$scenarios"
+          echo "compose-file=$files"
+        } >> "$GITHUB_OUTPUT"
+
+    # COMPOSE_PROJECT_NAME wins over a `name:` in an extra Compose file, so
+    # the project output stays right.
     - name: Start sandbox
       shell: sh
       env:
+        COMPOSE_FILE: ${{ steps.paths.outputs.compose-file }}
+        COMPOSE_PATH_SEPARATOR: ":"
+        COMPOSE_PROJECT_NAME: caldav-sandbox-baikal
         SANDBOX_SCENARIO: ${{ inputs.scenario }}
+        SANDBOX_SCENARIOS_DIR: ${{ steps.paths.outputs.scenarios-dir }}
         SANDBOX_SEED_DATE: ${{ inputs.seed-date }}
         BAIKAL_PORT: ${{ inputs.baikal-port }}
-      run: docker compose -f "$GITHUB_ACTION_PATH/compose.yaml" up --detach --wait
+      run: docker compose up --detach --wait
 
     - name: Check sandbox
       if: inputs.check == 'true'
       shell: sh
       env:
         SANDBOX_SCENARIO: ${{ inputs.scenario }}
+        SANDBOX_SCENARIOS_DIR: ${{ steps.paths.outputs.scenarios-dir }}
         BAIKAL_PORT: ${{ inputs.baikal-port }}
       run: sh "$GITHUB_ACTION_PATH/check.sh"
 
     - name: Show sandbox logs
       if: failure()
       shell: sh
-      run: docker compose -f "$GITHUB_ACTION_PATH/compose.yaml" logs
+      env:
+        COMPOSE_FILE: ${{ steps.paths.outputs.compose-file || format('{0}/compose.yaml', github.action_path) }}
+        COMPOSE_PATH_SEPARATOR: ":"
+        COMPOSE_PROJECT_NAME: caldav-sandbox-baikal
+      run: docker compose logs

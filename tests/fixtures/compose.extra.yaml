@@ -1,0 +1,6 @@
+# Extra Compose file for CI. Relative paths in it would count from the
+# sandbox's directory, so the mount uses GITHUB_WORKSPACE.
+services:
+  baikal:
+    volumes:
+      - ${GITHUB_WORKSPACE:?}/tests/fixtures/nginx/fixture.conf:/etc/nginx/baikal.d/fixture.conf:ro

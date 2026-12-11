@@ -16,6 +16,23 @@ SANDBOX_SCENARIO=full-week sh reset.sh
 
 Scenario and folder names use lowercase letters, digits and hyphens.
 
+## Scenarios outside this repository
+
+Keep scenarios of your own in your own repository, in a folder laid out
+like this one, and point the sandbox at it: `SANDBOX_SCENARIOS_DIR`
+(absolute path) locally, the input `scenarios-path` in the GitHub Action.
+The sandbox looks there first, so a scenario of the same name replaces the
+one here; all others stay available. `check.sh` reads the `expected.env`
+from the same place. See
+[Extend the sandbox](../README.md#extend-the-sandbox).
+
+```sh
+SANDBOX_SCENARIOS_DIR=$PWD/tests/caldav-scenarios SANDBOX_SCENARIO=my-scenario sh reset.sh
+```
+
+To start from one of the scenarios here, copy its folder; the files are
+plain `.ics` and the format below applies unchanged.
+
 ## Folders
 
 Each folder of a scenario becomes one calendar of the test account, named

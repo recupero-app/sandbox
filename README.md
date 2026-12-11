@@ -90,6 +90,8 @@ Sample dates are relative to the seed date, so the data stays current.
 | `SANDBOX_SCENARIO` | `default` | Folder under `scenarios/` to seed from |
 | `SANDBOX_SEED_DATE` | today (UTC) | Day the relative sample dates count from, `YYYY-MM-DD` |
 | `BAIKAL_PORT` | `8800` | Host port of the CalDAV mock |
+| `SANDBOX_SCENARIOS_DIR` | none | Absolute path of a folder with scenarios of your own, searched before `scenarios/` |
+| `COMPOSE_FILE` | `compose.yaml` | Compose's own variable: add Compose files of your own, see [Extend the sandbox](#extend-the-sandbox) |
 
 Compose also reads them from a `.env` file in the repository root. Scenario
 and seed date only take effect on seeding, that is on the first start or
@@ -104,6 +106,7 @@ sandbox.env           test account, the only place it is set
 action.yml            GitHub Action that starts the sandbox
 mocks/<name>/         one mock: compose.yaml, Dockerfile, seed, check.sh, README.md
 scenarios/<name>/     seed data shared by the mocks
+tests/fixtures/       what CI uses to test the extension points
 ```
 
 A new mock gets its own folder under `mocks/` and one line in the `include`
@@ -139,10 +142,12 @@ a comment, so Dependabot (`github-actions` ecosystem) keeps it current:
 
 | Input | Default | Effect |
 | --- | --- | --- |
-| `scenario` | `default` | Folder under `scenarios/` to seed from |
+| `scenario` | `default` | Scenario to seed from, in `scenarios-path` or `scenarios/` |
 | `seed-date` | today (UTC) | Day the relative sample dates count from |
 | `baikal-port` | `8800` | Host port of the CalDAV mock |
 | `check` | `true` | Run `check.sh` after the start |
+| `scenarios-path` | none | Folder with scenarios of your own, relative to the workspace; wins over `scenarios/` on a name clash |
+| `compose-files` | none | Compose files of your own, one per line, relative to the workspace, merged over the sandbox's |
 
 | Output | Example |
 | --- | --- |
@@ -161,6 +166,25 @@ To reset between test runs, call
 `docker compose -p caldav-sandbox-baikal down --volumes` and start the action
 again.
 
+With scenarios and Compose files of your own, kept in your repository:
+
+```yaml
+- name: Start sandbox
+  id: sandbox
+  uses: schreibtischhelden/caldav-sandbox-baikal@<commit-sha>  # vX.Y.Z
+  with:
+    scenario: my-scenario
+    scenarios-path: tests/caldav-scenarios      # folder with my-scenario/
+    compose-files: |
+      tests/caldav-sandbox.override.yaml
+```
+
+The action resolves both paths relative to `$GITHUB_WORKSPACE`, so check
+out your repository first. It keeps the Compose project name
+`caldav-sandbox-baikal` even if your file sets `name:`, so stopping by the
+`project` output keeps working. See [Extend the sandbox](#extend-the-sandbox)
+for what to put into these files.
+
 ## Use it in your own tests
 
 Locally: clone this repository next to your project, start it with
@@ -169,12 +193,71 @@ Locally: clone this repository next to your project, start it with
 
 In CI: use the GitHub Action as shown above. Your tests read the account
 from the variables you map the outputs to, so they never hard-code it.
-The scenarios are plain `.ics` files. In a clone, a scenario of your own is
-a folder under `scenarios/` with one folder per calendar and an
-`expected.env` for `check.sh`, see [`scenarios/README.md`](scenarios/README.md).
+The scenarios are plain `.ics` files. A scenario of your own is a folder with
+one folder per calendar and an `expected.env` for `check.sh`, see
+[`scenarios/README.md`](scenarios/README.md). Keep it in your own
+repository and point the sandbox at its parent folder, instead of forking
+this repository, see below.
 
 Recupero, for example, pins the action by SHA in its CI and maps the
 outputs to its own `RECUPERO_SANDBOX_*` variables.
+
+## Extend the sandbox
+
+To adapt the sandbox to your tests, add to it from your own repository
+instead of forking it. Each extension point is off by default, and without
+them the sandbox behaves as before.
+
+| Extension point | Locally | GitHub Action |
+| --- | --- | --- |
+| Scenarios of your own | `SANDBOX_SCENARIOS_DIR` | `scenarios-path` |
+| Compose files of your own | `COMPOSE_FILE` | `compose-files` |
+| nginx snippets | a Compose file that mounts them into `/etc/nginx/baikal.d/` | the same |
+
+**Scenarios.** `SANDBOX_SCENARIOS_DIR` names a folder of scenarios, laid out
+like `scenarios/`. It is mounted read-only and searched first: a scenario
+there wins over one of the same name in `scenarios/`, and all others stay
+available. `check.sh` reads the `expected.env` from the same place. Compose
+needs an absolute path; `reset.sh` and `check.sh` also take one relative to
+the current directory:
+
+```sh
+SANDBOX_SCENARIOS_DIR=$PWD/tests/caldav-scenarios SANDBOX_SCENARIO=my-scenario sh path/to/caldav-sandbox-baikal/reset.sh
+SANDBOX_SCENARIOS_DIR=$PWD/tests/caldav-scenarios SANDBOX_SCENARIO=my-scenario sh path/to/caldav-sandbox-baikal/check.sh
+```
+
+**Compose files.** Compose merges extra files over `compose.yaml`, so you
+can change ports, add environment variables, mount files or add services of
+your own. Relative paths inside them count from this repository's folder,
+not from your file's, so use absolute ones, for example with
+`${GITHUB_WORKSPACE}` in CI or `${PWD}` locally. Locally, list the files in
+`COMPOSE_FILE` with absolute paths, separated by `:` (`;` on Windows), and
+`compose.yaml` first:
+
+```sh
+export COMPOSE_FILE=$PWD/path/to/caldav-sandbox-baikal/compose.yaml:$PWD/tests/caldav-sandbox.override.yaml
+sh path/to/caldav-sandbox-baikal/reset.sh
+```
+
+Keep the project name: do not set `name:`, or stop the sandbox with the
+name you chose.
+
+**nginx snippets.** The Baïkal mock includes every `*.conf` in
+`/etc/nginx/baikal.d/` inside its server block, after its own locations. The
+folder is empty in the image; mount snippets into it with a Compose file:
+
+```yaml
+services:
+  baikal:
+    volumes:
+      - ${GITHUB_WORKSPACE}/tests/nginx/extra.conf:/etc/nginx/baikal.d/extra.conf:ro
+```
+
+PHP settings work the same way: mount an `.ini` file into
+`/usr/local/etc/php/conf.d/`. The image has no build hook for patches of
+your own; mounting keeps the pinned, checked build untouched.
+[`tests/fixtures/`](tests/fixtures/README.md) has a working example of each
+extension point, which CI tests.
 
 ## Licence
 

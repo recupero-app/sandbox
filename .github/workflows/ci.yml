@@ -60,6 +60,23 @@ jobs:
             done
           done
 
+      # tests/fixtures/scenarios/default must win over scenarios/default, the
+      # scenarios/ folder must stay reachable, and the override's nginx
+      # snippet must answer.
+      - name: Check an external scenarios folder and a Compose override
+        env:
+          SANDBOX_SCENARIOS_DIR: tests/fixtures/scenarios
+          COMPOSE_FILE: compose.yaml:tests/fixtures/compose.extra.yaml
+        run: |
+          sh reset.sh && sh check.sh
+          curl -fsS http://127.0.0.1:8800/sandbox-fixture
+          if SANDBOX_SCENARIOS_DIR= sh check.sh; then
+            echo "::error::check.sh passed against scenarios/default, so the external scenario was not seeded"
+            exit 1
+          fi
+          SANDBOX_SCENARIO=full-week sh reset.sh
+          SANDBOX_SCENARIO=full-week sh check.sh
+
       - name: Show logs
         if: failure()
         run: docker compose logs
@@ -106,3 +123,32 @@ jobs:
         env:
           PROJECT: ${{ steps.sandbox.outputs.project }}
         run: docker compose -p "${PROJECT:-caldav-sandbox-baikal}" down --volumes
+
+      # The action's check step reads tests/fixtures/scenarios/default/expected.env,
+      # which only passes if the external scenario was seeded.
+      - name: Start sandbox through the action with extension points
+        id: extended
+        uses: ./
+        with:
+          seed-date: "2027-01-04"
+          baikal-port: "8802"
+          scenarios-path: tests/fixtures/scenarios
+          compose-files: |
+            tests/fixtures/compose.extra.yaml
+
+      - name: Check the override and the project output
+        env:
+          CALDAV_URL: ${{ steps.extended.outputs.caldav-url }}
+          PROJECT: ${{ steps.extended.outputs.project }}
+        run: |
+          test "$CALDAV_URL" = "http://127.0.0.1:8802/dav.php/"
+          curl -fsS http://127.0.0.1:8802/sandbox-fixture
+          docker compose -p "$PROJECT" ps --services | grep -qx baikal
+
+      - name: Stop sandbox with extension points
+        if: always()
+        env:
+          PROJECT: ${{ steps.extended.outputs.project }}
+        run: |
+          docker compose -p "${PROJECT:-caldav-sandbox-baikal}" down --volumes
+          test -z "$(docker ps --quiet --filter "label=com.docker.compose.project=${PROJECT:-caldav-sandbox-baikal}")"

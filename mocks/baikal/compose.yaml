@@ -22,6 +22,10 @@ services:
       - baikal-data:/var/www/baikal/Specific
       - ./:/seed:ro
       - ../../scenarios:/scenarios:ro
+      # Scenarios from outside this repository, searched before scenarios/.
+      # SANDBOX_SCENARIOS_DIR must be an absolute path; without it, this is
+      # scenarios/ again.
+      - ${SANDBOX_SCENARIOS_DIR:-../../scenarios}:/scenarios-external:ro
     # Test account (CALDAV_SANDBOX_USER, CALDAV_SANDBOX_PASSWORD).
     env_file: ../../sandbox.env
     environment:

@@ -133,8 +133,8 @@ if (is_file(DB_FILE)) {
     exit(0);
 }
 
-$username = env('RECUPERO_SANDBOX_USER');
-$password = env('RECUPERO_SANDBOX_PASSWORD');
+$username = env('CALDAV_SANDBOX_USER');
+$password = env('CALDAV_SANDBOX_PASSWORD');
 $scenario = scenarioDir();
 $base = seedDate();
 say('scenario ' . basename($scenario) . ', seed date ' . $base->format('Y-m-d'));

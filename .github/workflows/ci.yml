@@ -105,4 +105,4 @@ jobs:
         if: always()
         env:
           PROJECT: ${{ steps.sandbox.outputs.project }}
-        run: docker compose -p "${PROJECT:-recupero-sandbox}" down --volumes
+        run: docker compose -p "${PROJECT:-caldav-sandbox-baikal}" down --volumes

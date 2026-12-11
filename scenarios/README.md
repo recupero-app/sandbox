@@ -63,8 +63,8 @@ Seven to-dos that cover the forms a scheduler has to handle:
 
 RFC 5545 allows `DURATION` in a VTODO only together with `DTSTART` and never
 with `DUE`, so the estimate for to-dos with a due date is in an `X-`
-property. Recupero has not settled on a convention yet; these samples cover
-both forms.
+property. Clients handle this differently, so these samples cover both
+forms.
 
 One event in `personal/` blocks day +1, 13:00–14:00Z.
 
@@ -74,7 +74,7 @@ A busy week in `Europe/Berlin` over six calendars, for planning tests. Times
 are local (`TZID=Europe/Berlin`) unless marked Z. "Day" counts from the seed
 date.
 
-`personal` (the calendar Recupero plans into):
+`personal` (the calendar a scheduling client plans into):
 
 | File | When | What it covers |
 | --- | --- | --- |

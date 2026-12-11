@@ -10,8 +10,8 @@ set -eu
 . "$(dirname "$0")/../../sandbox.env"
 
 base="${BAIKAL_URL:-http://127.0.0.1:${BAIKAL_PORT:-8800}/dav.php}"
-user="$RECUPERO_SANDBOX_USER"
-pass="$RECUPERO_SANDBOX_PASSWORD"
+user="$CALDAV_SANDBOX_USER"
+pass="$CALDAV_SANDBOX_PASSWORD"
 scenario="${SANDBOX_SCENARIO:-default}"
 home="$base/calendars/$user"
 # scheme://host:port of the base URL, for the .well-known check.
